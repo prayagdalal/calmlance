@@ -19,8 +19,8 @@ for f in tmp.rglob('*'):
 js = js.replace('</script', '<\\/script')
 styles = ''.join(re.findall(r'<style.*?</style>', html, re.S))
 page = f'''<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Calmlance preview</title>
-<meta name="claude:search" content="Calmlance, a working preview of an app for freelancers. Paste a client's message to get a proposal with three prices, follow projects, check for unpaid extra work, send invoices and see real income after fees. Money and progress are shown as rising water in deep teal. Uses made-up sample clients.">
+<html lang="en"><head><meta charset="utf-8"><title>Solobrook preview</title>
+<meta name="claude:search" content="Solobrook, a working preview of an app for freelancers. Paste a client's message to get a proposal with three prices, follow projects, check for unpaid extra work, send invoices and see real income after fees. Money and progress are shown as rising water in deep teal. Uses made-up sample clients.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {styles}<style>html,body{{background:#0D5265}}#root{{height:100dvh}}</style></head>
 <body><div id="root"></div>

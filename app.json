@@ -1,18 +1,21 @@
 {
   "expo": {
-    "name": "Calmlance",
-    "slug": "calmlance",
-    "scheme": "calmlance",
+    "name": "Solobrook",
+    "slug": "solobrook",
+    "scheme": "solobrook",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "online.shipfast.calmlance"
+      "bundleIdentifier": "online.shipfast.solobrook",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
-      "package": "online.shipfast.calmlance",
+      "package": "online.shipfast.solobrook",
       "adaptiveIcon": {
         "backgroundColor": "#0D5265",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -34,7 +37,30 @@
           "imageWidth": 120
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "color": "#0D5265",
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Take a photo of a receipt to add it as an expense.",
+          "photosPermission": "Choose a photo of a receipt or your work.",
+          "microphonePermission": "Speak your notes instead of typing them."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Speak your notes instead of typing them.",
+          "speechRecognitionPermission": "Turn what you say into text."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

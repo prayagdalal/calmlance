@@ -63,7 +63,7 @@ export function understand(input: string, d: Data): Command[] {
   for (const p of d.projects) push(score(p.title, who(p.clientId)?.company ?? '') + 0.1, `/project/${p.id}`, p.title, 'Project');
   for (const p of d.proposals) push(score(p.title, who(p.clientId)?.company ?? ''), `/proposal/${p.id}`, p.title, 'Proposal');
   for (const i of d.invoices) if (i.kind === 'invoice') push(score(i.number, who(i.clientId)?.company ?? '') - 0.1, `/invoice/${i.id}`, `Invoice ${i.number}`, who(i.clientId)?.company ?? '');
-  const pages: [string, string, string][] = [['Home', '/', 'today'], ['Clients', '/clients', 'leads pipeline'], ['Projects', '/projects', 'work'], ['Money', '/money', 'income earnings expenses fees tax'], ['Settings', '/settings', 'profile theme goal rate gst']];
+  const pages: [string, string, string][] = [['Home', '/', 'today'], ['Clients', '/clients', 'leads pipeline'], ['Projects', '/projects', 'work'], ['Money', '/money', 'income earnings expenses fees tax'], ['Showcase', '/showcase', 'portfolio past work testimonials enquiry form'], ['Settings', '/settings', 'profile theme goal rate gst account sign in']];
   for (const [t, to, more] of pages) push(score(t, more), to, t, 'Go to');
   const min = Math.max(1, Math.ceil(tokens.length / 2));
   const found = hits.filter((x) => x.s >= min).sort((a, b) => b.s - a.s).map((x) => x.c);

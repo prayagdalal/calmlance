@@ -41,13 +41,13 @@ function Tide() {
 }
 
 export default function Home() {
-  const wide = useWide(), d = useStore();
+  const d = useStore();
   const [follow, setFollow] = useState<Need | null>(null);
   const list = useMemo(() => needs(d, (n, cur) => money(n, cur)), [d]);
   const active = d.projects.filter((p) => !p.done).sort((a, b) => (nextMilestone(a)?.due ?? a.dueAt) - (nextMilestone(b)?.due ?? b.dueAt));
   const who = (id: string) => { const k = d.clients.find((x) => x.id === id); return k?.company || k?.name || ''; };
   const nothing = !d.clients.length && !d.projects.length && !d.proposals.length;
-  const press = (n: Need) => (n.kind === 'late' || n.kind === 'opened' || n.kind === 'quiet' ? setFollow(n) : router.push(n.to as never));
+  const press = (n: Need) => (n.kind === 'late' || n.kind === 'opened' || n.kind === 'quiet' || n.kind === 'hello' ? setFollow(n) : router.push(n.to as never));
   return (
     <Page top={<Tide />}>
       <Split

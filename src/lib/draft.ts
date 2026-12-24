@@ -124,7 +124,7 @@ export function draftProposal(text: string, profile: Profile, rateIn: (c: Curren
   return {
     title: what, brief: text, person: got.person || client?.name || '', company: who, budget: got.budget, hours, currency,
     summary: `You need ${list}${who ? ` for ${who}` : ''}. I'll plan it with you first, share progress every few days, and hand over work that's finished and ready to use.`,
-    options, notIncluded: base.not, questions: questions.slice(0, 3), depositPercent: 30, revisions: 2,
+    options, notIncluded: base.not, questions: questions.slice(0, 3), depositPercent: 30, revisions: 2, lateFeePercent: 0, workIds: [],
   };
 }
 
@@ -175,8 +175,44 @@ export function checkScope(message: string, project: Project, rate: number, craf
 /** Lower-cases a title for use mid-sentence, but leaves names like AI and 3D alone. */
 export const soft = (t: string) => (/^[A-Z0-9]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
 
+/** Puts a link line above the sign-off, where people expect it. */
+export const withLink = (text: string, line: string, link: string) => { if (!link) return text; const cut = text.lastIndexOf('\n\n'); return cut < 0 ? `${text}\n\n${line} ${link}` : `${text.slice(0, cut)}\n\n${line} ${link}${text.slice(cut)}`; };
+
 export const nudge = (who: string, title: string, me: string) =>
   `Hi ${who}, did you get a chance to look at the proposal for ${soft(title)}? If something doesn't fit, the price, the timing or the scope, tell me and I'll adjust it. If now isn't the right time, that's fine too.\n\n${me}`;
+
+/** Pulls to-dos out of rough meeting notes, without AI. The person ticks what's right before anything is added. */
+export function findTasks(notes: string): string[] {
+  const verb = /^(add|build|call|change|check|clean|connect|create|design|draft|edit|email|export|finish|fix|get|import|make|move|prepare|redo|remove|rename|render|replace|review|rewrite|schedule|send|set ?up|share|show|test|update|upload|write)\b/i;
+  const out: string[] = [];
+  for (const raw of notes.split(/\n+|(?<=[.!?;])\s+/)) {
+    const marked = /^\s*(?:[-*•]|\d+[.)]|\[ ?\])\s+/.test(raw);
+    let t = raw.replace(/^\s*(?:[-*•]|\d+[.)]|\[ ?\])\s+/, '').replace(/^(?:ok|okay|so|and|then|also|todo|to do|action)[:,]?\s+/i, '').trim();
+    if (/^(?:client|they|she|he)\s+(?:will|to|should|needs?)\b/i.test(t)) continue;
+    t = t.replace(/^(?:i|we|me)(?:'ll| will| need to| have to| should| must| to)\s+/i, '').replace(/[.;,!]+$/, '');
+    if (t.length < 4 || t.endsWith('?')) continue;
+    if (!marked && !verb.test(t)) continue;
+    if (t.length > 80) t = t.slice(0, 80).replace(/\s+\S*$/, '');
+    t = t[0].toUpperCase() + t.slice(1);
+    if (!out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t);
+  }
+  return out.slice(0, 20);
+}
+
+export const START_QUESTIONS: Record<Craft, string[]> = {
+  software: ['Do you have a domain and hosting, and can you log in to them?', 'Which tools does this need to work with?', 'Is there a site or app you like the feel of?', 'Who should I ask when something needs a decision?'],
+  design: ['Do you have a logo, fonts or colours to keep?', 'Name two brands you like the look of. What do you like about them?', 'Where will this be used first?', 'Who gives the final yes?'],
+  video: ['Where can I find the raw footage?', 'Share one video that has the feel you want.', 'Which sizes and platforms do you need?', 'Is there music you already have rights to?'],
+  cad: ['Can you share existing drawings or measurements?', 'Which units and drawing standard do you use?', 'Who checks and approves the drawings?', 'Are there rules from the council or factory I should follow?'],
+  writing: ['Who is the reader?', 'Is there a page or article with the tone you want?', 'Which facts or links must be included?', 'Who checks the drafts?'],
+};
+export const askPraise = (who: string, title: string, me: string, link: string) => `Hi ${who}, I enjoyed working on ${soft(title)} with you. Would you write two or three sentences about how it went? What it was like before, and what changed, is the most helpful part.${link ? `\n\nYou can write it here: ${link}` : ''}\n\nThank you,\n${me}`;
+export const hello = (who: string, me: string, last: string) => `Hi ${who}, it's been a while since we worked on ${last ? soft(last) : 'your project'}. How is it doing? If anything needs a fix or a next step, I have some time coming up and I'd be glad to help.\n\n${me}`;
+export function caseStudy(p: Project, client: Client): { title: string; result: string; text: string } {
+  const work = p.scope.slice(0, 4).map((x) => soft(x));
+  const weeks = Math.max(1, Math.round((Math.max(p.dueAt, p.startAt) - p.startAt) / 604800000));
+  return { title: p.title, result: p.praise ? `“${p.praise.text.split(/(?<=[.!?])\s/)[0]}”` : '', text: `${client.company || client.name} needed ${work.length ? work.slice(0, -1).join(', ') + (work.length > 1 ? ' and ' : '') + work.at(-1) : soft(p.title)}. We planned it together in ${p.milestones.length} parts and finished it over about ${weeks} ${weeks === 1 ? 'week' : 'weeks'}.${p.praise ? `\n\n“${p.praise.text}”\n${p.praise.by}` : ''}` };
+}
 
 export function reminder(step: number, who: string, number: string, amount: string, daysLate: number, me: string, link: string) {
   const end = `${link ? `\n\nYou can pay here: ${link}` : ''}\n\n${me}`;

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { date, money, monthName, near, startOfMonth } from '@/lib/format';
-import { byPlatform, csv, earnings, invoiceTotal, isLate, months, owed, realRate } from '@/lib/insight';
+import { byPlatform, csv, earnings, forecast, invoiceTotal, isLate, months, owed, realRate } from '@/lib/insight';
 import { act, say, useStore } from '@/store';
 import { useTheme, useWide } from '@/theme';
 import { Button, Empty, IconButton, Line, Section, Switcher, Tap, Txt, preview } from '@/ui/kit';
@@ -30,6 +30,23 @@ function Months({ pick, onPick }: { pick: number; onPick: (at: number) => void }
   );
 }
 
+/** The months ahead: what's already billed, what's agreed but not billed, and what usually goes out. */
+function Ahead() {
+  const c = useTheme(), wide = useWide(), d = useStore(), rows = forecast(d), cur = d.profile.currency, top = Math.max(d.profile.goal, ...rows.map((r) => r.received + r.billed + r.planned), 1);
+  if (!rows.some((r) => r.billed + r.planned)) return null;
+  return (
+    <Section title="The months ahead">
+      <View style={{ gap: 18 }}>{rows.map((r) => { const all = r.received + r.billed + r.planned, short = d.profile.goal - all; return (
+        <View key={r.at} style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'stretch', gap: wide ? 20 : 7 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: wide ? 210 : undefined }}><Txt as="medium">{monthName(r.at)}</Txt><Txt as="medium">{money(all, cur)}</Txt></View>
+          <View style={{ flex: wide ? 1 : undefined, height: 12, borderRadius: 6, backgroundColor: c.wash, flexDirection: 'row', overflow: 'hidden' }}><View style={{ width: `${(r.received / top) * 100}%`, backgroundColor: c.lake }} /><View style={{ width: `${(r.billed / top) * 100}%`, backgroundColor: c.foam }} /><View style={{ width: `${(r.planned / top) * 100}%`, backgroundColor: c.dark ? '#3F7C8B' : '#9CC9CE' }} /></View>
+          <Txt as="small" color={short > d.profile.goal * 0.5 ? 'sunInk' : 'soft'} style={{ width: wide ? 190 : undefined }}>{short > 0 ? `${money(Math.round(short), cur)} below your goal` : 'Above your goal'}</Txt>
+        </View>); })}</View>
+      <Txt as="small" color="faint">From dark to light: received, billed, then agreed but not billed yet.{rows[0].costs > 0 ? ` You usually spend about ${money(Math.round(rows[0].costs), cur)} a month.` : ''}</Txt>
+    </Section>
+  );
+}
+
 export default function Money() {
   const c = useTheme(), wide = useWide(), d = useStore(), cur = d.profile.currency;
   const [pick, setPick] = useState(startOfMonth(Date.now())), [show, setShow] = useState<'open' | 'all'>('open'), [spend, setSpend] = useState(false), [paying, setPaying] = useState<string | null>(null);
@@ -42,7 +59,7 @@ export default function Money() {
   const save = async () => {
     const text = csv(d);
     if (Platform.OS === 'web' && !preview) {
-      try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' })); a.download = 'calmlance-money.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('File saved. If nothing downloaded, use Copy'); return; } catch { /* falls through to copying */ }
+      try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' })); a.download = 'solobrook-money.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); say('File saved. If nothing downloaded, use Copy'); return; } catch { /* falls through to copying */ }
     }
     await copy(text, 'Copied. Paste it into a spreadsheet');
   };
@@ -55,6 +72,7 @@ export default function Money() {
           <View style={{ gap: 8 }}>{parts.map(([k, v]) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt color="soft">{k}</Txt><Txt as="medium">{v < 0 ? '−' : ''}{money(Math.abs(v), cur)}</Txt></View>)}<View style={{ height: 1, backgroundColor: c.line, marginVertical: 3 }} /><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt color="soft">Put aside for tax, {d.profile.taxPercent}%</Txt><Txt as="medium">{money(e.tax, cur)}</Txt></View></View>
         </View>
       } />
+      <Ahead />
       <Split main={<>
         <Section title={show === 'open' && owed(d) ? `${money(owed(d), cur)} on its way` : 'Invoices'} side={<Switcher label="Invoices" value={show} options={[['open', 'Open'], ['all', 'All']]} onChange={setShow} />}>
           <View>{invoices.map((i, n) => (

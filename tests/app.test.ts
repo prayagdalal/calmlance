@@ -104,7 +104,7 @@ describe('command bar', () => {
 describe('numbers', () => {
   it('formats money the local way', () => { expect(money(150000, 'INR')).toBe('₹1,50,000'); expect(money(1260, 'USD', true)).toBe('$1,260.00'); expect(money(12.5, 'USD')).toBe('$12.50'); });
   it('converts both ways', () => expect(convert(convert(100, 'USD', 'INR'), 'INR', 'USD')).toBeCloseTo(100));
-  it('counts tasks inside a part', () => expect(progress(S().projects[0])).toBeCloseTo((1 + 1 + 0.5 + 0) / 4));
+  it('counts tasks inside a part', () => expect(progress(S().projects[0])).toBeCloseTo((1 + 0.5 + 0) / 3));
   it('works out a real hourly rate', () => { const r = realRate(S(), S().projects[0])!; expect(r).toBe(Math.round((1620 - 32 - 39) / (2525 / 60))); });
   it('keeps formulas out of the spreadsheet', () => { act.expense({ title: '=HYPERLINK("x")', amount: 1, currency: 'USD', category: 'Other' }); expect(csv(S())).toContain(`"'=HYPERLINK(""x"")"`); });
   it('sample income stays inside this month on the 1st', () => { const first = new Date(2027, 2, 1, 10).getTime(); const d = sampleData(me, first); expect(d.invoices.filter((i) => i.paid && i.paid.at > first)).toEqual([]); });

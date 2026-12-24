@@ -1,4 +1,4 @@
-# Calmlance
+# Solobrook
 
 Win the work. Do the work. Get paid. One app for freelancers, on the web, iPhone and Android.
 
@@ -22,16 +22,22 @@ npm run build:web
 ## Where things are
 
 - `src/app` – one file for each screen
-- `src/app/view` – what clients see
+- `src/app/c` – the client's page behind a private link
+- `src/app/view` – the same pages, as a preview for you
 - `src/lib` – money maths, proposal drafts, scope guard, command bar (no screens, fully tested)
 - `src/store.ts` – all data and every change to it, with undo
 - `src/ui` – buttons, sheets, the waterline
 - `src/theme.ts` – colours and type, light and dark
 
-## Not connected yet
+## Going live
 
-- **Accounts and sync.** Data is saved on the device only, so client pages can be previewed but not shared by link.
-- **AI writing.** Proposals are drafted by rules on the device. Set `EXPO_PUBLIC_AI_URL` to a server that answers `POST /draft` and the app will use it. Never put an AI key in the app.
-- **Voice notes, receipt scanning and file uploads.**
+Accounts, client links and AI writing need a Supabase project and a few settings. See [SETUP.md](SETUP.md). Without them the app still works fully on one device.
+
+To try all of it on your own computer: `npm run try` in one window and `npm run try:web` in another. Any email works, and the code is always 123456.
+
+- `supabase/migrations` – the database and its security rules
+- `supabase/functions/ai` – the AI writing, with the monthly limit
+- `web/worker.js` – hosting, and link previews for WhatsApp and email
+- `src/lib/share.ts` – the only place that decides what a client can see
 
 Icons: Phosphor (MIT). Font: Mona Sans (OFL).

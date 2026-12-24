@@ -7,4 +7,4 @@ class H(http.server.SimpleHTTPRequestHandler):
         if not os.path.isfile(self.translate_path(self.path)): self.path = '/index.html'
         return super().send_head()
     def log_message(self, *a): pass
-http.server.ThreadingHTTPServer(('127.0.0.1', 8099), H).serve_forever()
+http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2]) if len(sys.argv)>2 else 8099), H).serve_forever()

@@ -10,8 +10,10 @@ export const projectPrice = (p: Project) =>
 /** Share of the work that is finished, from 0 to 1. Tasks count inside their milestone. */
 export function progress(p: Project) {
   if (p.done) return 1;
-  if (!p.milestones.length) return 0;
-  const each = p.milestones.map((m) => (m.done ? 1 : m.tasks.length ? m.tasks.filter((t) => t.done).length / m.tasks.length : 0));
+  // A deposit is money, not work, so it doesn't move the water.
+  const parts = p.milestones.filter((m) => m.tasks.length || !/^deposit$/i.test(m.title));
+  if (!parts.length) return 0;
+  const each = parts.map((m) => (m.done ? 1 : m.tasks.length ? m.tasks.filter((t) => t.done).length / m.tasks.length : 0));
   return each.reduce((a, b) => a + b, 0) / each.length;
 }
 export const minutesOn = (p: Project) => p.time.reduce((s, t) => s + t.minutes, 0);
@@ -70,7 +72,7 @@ export function clientEarned(d: Data, c: Client) {
 }
 
 export type Need = {
-  id: string; kind: 'late' | 'extra' | 'opened' | 'quiet' | 'bill' | 'due' | 'draft' | 'reply';
+  id: string; kind: 'ask' | 'hello' | 'late' | 'extra' | 'opened' | 'quiet' | 'bill' | 'due' | 'draft' | 'reply';
   title: string; detail: string; action: string; to: string; urgent: boolean; invoiceId?: string;
 };
 
@@ -88,6 +90,8 @@ export function needs(d: Data, fmt: (n: number, c: Invoice['currency']) => strin
       title: `${name(i.clientId)} owes ${fmt(invoiceTotal(i), i.currency)}`,
       detail: `${n === 1 ? '1 day' : `${n} days`} late${i.reminders.length ? `, reminded ${i.reminders.length === 1 ? 'once' : `${i.reminders.length} times`}` : ''}`, action: 'Follow up' });
   }
+  for (const i of d.invoices) if (i.status === 'draft' && invoiceTotal(i) > 0) out.push({ rank: 85, id: i.id, kind: 'draft', urgent: false, to: `/invoice/${i.id}`,
+    title: `Send ${name(i.clientId)} the ${fmt(invoiceTotal(i), i.currency)} invoice`, detail: `${i.items[0]?.title || i.number}, ready to go`, action: 'Open' });
   for (const p of d.projects) if (!p.done) {
     const last = p.updates.at(-1);
     if (last?.from === 'client') out.push({ rank: 90, id: last.id, kind: 'reply', urgent: false, to: `/project/${p.id}`,
@@ -104,6 +108,10 @@ export function needs(d: Data, fmt: (n: number, c: Invoice['currency']) => strin
     else if (!p.openedAt && p.sentAt && daysBetween(p.sentAt, now) >= 3) out.push({ rank: 50, id: p.id, kind: 'quiet', urgent: false, to: `/proposal/${p.id}`,
       title: `${name(p.clientId)} hasn't opened your proposal`, detail: `Sent ${daysBetween(p.sentAt, now)} days ago`, action: 'Resend' });
   }
+  for (const c of d.clients) if (c.lead && c.ask && !d.proposals.some((p) => p.clientId === c.id)) out.push({ rank: 95, id: c.id, kind: 'ask', urgent: false, to: `/proposal/new?client=${c.id}`,
+    title: `${c.company || c.name} wants to work with you`, detail: `“${c.ask.length > 64 ? c.ask.slice(0, 62).replace(/\s+\S*$/, '') + '…' : c.ask}”`, action: 'Answer' });
+  const old = quietClients(d, now)[0];
+  if (old) out.push({ rank: 10, id: old.client.id, kind: 'hello', urgent: false, to: `/client/${old.client.id}`, title: `Say hello to ${old.client.company || old.client.name}`, detail: `You last worked together ${Math.round((now - old.last) / (30 * 86400000))} months ago`, action: 'Write' });
   return out.sort((a, b) => b.rank - a.rank).slice(0, 6);
 }
 
@@ -121,3 +129,31 @@ export function csv(d: Data) {
   const [head, ...rest] = rows;
   return [head, ...rest.sort((a, b) => String(a[0]).localeCompare(String(b[0])))].map((r) => r.map(q).join(',')).join('\n');
 }
+
+/** Money likely to arrive over the next months, from bills already out, work agreed, and repeats. */
+export function forecast(d: Data, count = 3, now = Date.now()) {
+  const home = d.profile.currency;
+  const rows = Array.from({ length: count }, (_, i) => ({ at: startOfMonth(now, -i), received: i ? 0 : payments(d, startOfMonth(now)).reduce((s, p) => s + p.gross, 0), billed: 0, planned: 0, costs: 0 }));
+  const put = (at: number, key: 'billed' | 'planned', n: number) => { const t = Math.max(at, now); const r = rows.find((x, i) => t >= x.at && t < startOfMonth(now, -i - 1)); if (r) r[key] += n; };
+  for (const i of d.invoices) {
+    if (i.status === 'paid') continue;
+    const n = convert(invoiceTotal(i), i.currency, home);
+    put(i.dueAt, 'billed', n);
+    if (i.repeat === 'monthly') for (let k = 1; k < count; k++) put(i.dueAt + k * 30 * 86400000, 'planned', n);
+  }
+  for (const p of d.projects) if (!p.done) for (const m of p.milestones) if (m.amount > 0 && !m.invoiceId) put(m.due + 7 * 86400000, 'planned', convert(m.amount, p.currency, home));
+  const past = months(d, 4, now).slice(0, 3);
+  const cost = past.reduce((s, m) => s + m.costs, 0) / past.length;
+  return rows.map((r) => ({ ...r, costs: cost }));
+}
+
+/** Clients who were happy to pay before and have gone quiet. */
+export function quietClients(d: Data, now = Date.now()) {
+  return d.clients.filter((c) => !c.lead && c.source !== 'upwork' && !d.projects.some((p) => p.clientId === c.id && !p.done)).map((c) => {
+    const last = Math.max(0, ...d.invoices.filter((i) => i.clientId === c.id && i.paid).map((i) => i.paid!.at), ...d.projects.filter((p) => p.clientId === c.id).map((p) => p.dueAt), c.lastHello ?? 0);
+    return { client: c, last };
+  }).filter((x) => x.last && now - x.last > 75 * 86400000).sort((a, b) => b.last - a.last);
+}
+
+/** What a client's introductions have been worth. */
+export const referrals = (d: Data, id: string) => d.clients.filter((c) => c.referredBy === id).map((client) => ({ client, earned: clientEarned(d, client) }));

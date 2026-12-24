@@ -1,14 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { aiConnected, writeProposal } from '@/lib/ai';
+import { aiReady, writeProposal } from '@/lib/ai';
 import { convert } from '@/lib/format';
 import type { Craft } from '@/lib/types';
-import { act, useStore } from '@/store';
+import { act, say, useStore } from '@/store';
 import { useWide } from '@/theme';
-import { Button, Choice, Field, NumField, Tap, Txt } from '@/ui/kit';
+import { Button, Choice, NumField, Txt } from '@/ui/kit';
 import { Page, Split } from '@/ui/shell';
-import { CRAFTS } from '@/ui/sheets';
+import { CRAFTS, VoiceField } from '@/ui/sheets';
 
 const EXAMPLE: Record<Craft, string> = {
   software: "Hi, I run Willow Yoga and we're losing bookings because everything happens over the phone.\n\nWe need a website where people can see classes, book a spot and pay online. A small admin area for my team would help too. Budget is around $4,000 and we'd like it live in 6 weeks.\n\nThanks,\nClara Webb",
@@ -19,11 +19,12 @@ const EXAMPLE: Record<Craft, string> = {
 };
 export default function NewProposal() {
   const { client: cid } = useLocalSearchParams<{ client?: string }>(), wide = useWide();
-  const profile = useStore((s) => s.profile), client = useStore((s) => s.clients.find((c) => c.id === cid)), clients = useStore((s) => s.clients);
-  const [text, setText] = useState(''), [busy, setBusy] = useState(false);
+  const profile = useStore((s) => s.profile), client = useStore((s) => s.clients.find((c) => c.id === cid)), clients = useStore((s) => s.clients), work = useStore((s) => s.portfolio);
+  const [text, setText] = useState(client?.ask ?? ''), [busy, setBusy] = useState(false);
   const write = async () => {
     setBusy(true);
-    const x = await writeProposal(text, profile, (c) => convert(profile.rate, profile.currency, c), client);
+    const { draft: x, note } = await writeProposal(text, profile, (c) => convert(profile.rate, profile.currency, c), client, work);
+    if (note) say(`${note} Here's a simple draft instead`);
     const known = client ?? clients.find((k) => (x.company && k.company.toLowerCase() === x.company.toLowerCase()) || (x.person && k.name.toLowerCase() === x.person.toLowerCase()));
     const id = known?.id ?? act.client({ name: x.person || x.company || 'New client', company: x.company, currency: x.currency, leadValue: x.options[1]?.price });
     const { person, company, budget, hours, ...draft } = x;
@@ -33,12 +34,12 @@ export default function NewProposal() {
     <Page title={client ? `Proposal for ${client.company || client.name}` : 'What did they ask for?'} back="/clients" max={980}>
       <Split ratio={1.8} main={
         <View style={{ gap: 18 }}>
-          <Field value={text} onChange={setText} lines={wide ? 12 : 9} placeholder="Paste their message, email or job post here" autoFocus={wide} />
+          <VoiceField value={text} onChange={setText} lines={wide ? 12 : 9} aria-label="Their message" placeholder="Paste their message, email or job post here" autoFocus={wide} />
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
             <Button icon="note-pencil" disabled={busy || text.trim().length < 12} onPress={write}>{busy ? 'Writing…' : 'Write my proposal'}</Button>
             {!text && <Button kind="plain" onPress={() => setText(EXAMPLE[profile.craft])}>Use an example message</Button>}
           </View>
-          <Txt as="small" color="faint">{aiConnected ? 'Claude writes the first draft. Nothing goes to your client until you send it.' : 'The first draft uses your rate and the words in their message. Nothing goes to your client until you send it.'}</Txt>
+          <Txt as="small" color="faint">{aiReady() ? 'Claude writes the first draft. Nothing goes to your client until you send it.' : 'The first draft uses your rate and the words in their message. Nothing goes to your client until you send it.'}</Txt>
         </View>
       } side={
         <View style={{ gap: 20 }}>

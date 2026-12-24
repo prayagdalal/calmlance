@@ -8,7 +8,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { understand, type Command } from '@/lib/command';
 import { hours, money } from '@/lib/format';
 import { invoiceTotal } from '@/lib/insight';
-import { act, undo, useStore } from '@/store';
+import { act, pickData, undo, useStore } from '@/store';
 import { type, useGutter, useTheme, useWide } from '@/theme';
 import { Button, Icon, IconButton, Line, tap, Tap, Txt, web, type IconName } from './kit';
 import { PaidSheet } from './sheets';
@@ -25,11 +25,12 @@ function Side() {
   const name = useStore((s) => s.profile.business || s.profile.name);
   return (
     <View role="navigation" style={{ width: 252, backgroundColor: c.wash, paddingHorizontal: 14, paddingTop: 22, paddingBottom: 16, gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, marginBottom: 20 }}><Mark size={27} /><Txt as="strong" style={{ fontSize: 18.5, letterSpacing: -0.5 }}>Calmlance</Txt></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, marginBottom: 20 }}><Mark size={27} /><Txt as="strong" style={{ fontSize: 18.5, letterSpacing: -0.5 }}>Solobrook</Txt></View>
       <Tap label="Type what you want to do" onPress={openBar} style={(s) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, height: 46, borderRadius: 13, paddingHorizontal: 13, marginBottom: 14, backgroundColor: c.raised, boxShadow: s.hovered ? '0 2px 10px rgba(6,40,50,0.12)' : '0 1px 2px rgba(6,40,50,0.08)' })}>
         <Icon name="magnifying-glass" size={18} color={c.faint} /><Txt as="medium" color="faint" style={{ flex: 1 }}>Search or do</Txt><Txt as="small" color="faint" style={{ fontSize: 13 }}>{web && Platform.OS === 'web' && /Mac/.test(globalThis.navigator?.platform ?? '') ? '⌘K' : 'Ctrl K'}</Txt>
       </Tap>
       {NAV.map(([to, text, icon]) => <NavItem key={to} to={to} text={text} icon={icon} on={at === to} />)}
+      <NavItem to="/showcase" text="Showcase" icon="briefcase" on={at === '/showcase'} />
       <View style={{ flex: 1 }} />
       <Timer />
       <NavItem to="/settings" text={name || 'Settings'} icon="gear-six" on={at === '/settings'} />
@@ -85,7 +86,7 @@ function Tabs() {
 export function Shell({ children }: { children: ReactNode }) {
   const c = useTheme(), wide = useWide(), path = usePathname();
   const started = useStore((s) => s.started);
-  const alone = !started || path.startsWith('/view') || path.startsWith('/welcome');
+  const alone = !started || path.startsWith('/view') || path.startsWith('/welcome') || path.startsWith('/c/');
   const root = NAV.some(([to]) => to === path);
   useEffect(() => {
     if (!web || alone) return;
@@ -137,7 +138,7 @@ function Bar({ onPay }: { onPay: (id: string) => void }) {
   const c = useTheme(), wide = useWide(), safe = useSafeAreaInsets();
   const [text, setText] = useState(''), [at, setAt] = useState(0);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const d = useStore(useShallow((s) => ({ clients: s.clients, proposals: s.proposals, projects: s.projects, invoices: s.invoices, expenses: s.expenses, profile: s.profile, timer: s.timer })));
+  const d = useStore(useShallow(pickData));
   const close = () => useBar.setState({ open: false });
   const found = useMemo(() => understand(text, d), [text, d]);
   useEffect(() => setAt(0), [text]);

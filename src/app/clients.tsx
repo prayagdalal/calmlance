@@ -18,7 +18,7 @@ export default function Clients() {
   const leads = d.clients.filter((x) => x.lead);
   const stage = (x: Client) => { const p = best(d.proposals.filter((y) => y.clientId === x.id)); return !p || p.status === 'draft' ? 0 : p.status === 'declined' ? 3 : p.openedAt ? 2 : 1; };
   const worth = (x: Client) => { const p = best(d.proposals.filter((y) => y.clientId === x.id)); return p?.options.length ? (p.options[Math.min(1, p.options.length - 1)].price) : x.leadValue ?? 0; };
-  const when = (x: Client) => { const p = best(d.proposals.filter((y) => y.clientId === x.id)); return !p ? `Added ${near(x.createdAt)}` : p.status === 'draft' ? 'Draft not sent' : p.openedAt ? `Opened ${plural(p.opens, 'time')}` : `Sent ${near(p.sentAt ?? p.createdAt)}`; };
+  const when = (x: Client) => { const p = best(d.proposals.filter((y) => y.clientId === x.id)); return !p ? x.ask ? `Wrote to you ${near(x.createdAt)}` : `Added ${near(x.createdAt)}` : p.status === 'draft' ? 'Draft not sent' : p.openedAt ? `Opened ${plural(p.opens, 'time')}` : `Sent ${near(p.sentAt ?? p.createdAt)}`; };
   const cols = ['To answer', 'Proposal sent', 'Reading it', 'Said no'].map((title, i) => ({ title, items: leads.filter((x) => stage(x) === i) })).filter((x, i) => i < 3 || x.items.length);
   const row = (x: Client) => (
     <Tap key={x.id} label={x.company || x.name} onPress={() => open(x.id)} style={(s) => ({ paddingVertical: 14, paddingHorizontal: 16, borderRadius: 17, gap: 3, backgroundColor: s.pressed ? c.press : s.hovered ? c.press : c.wash })}>
@@ -27,7 +27,7 @@ export default function Clients() {
     </Tap>
   );
   return (
-    <Page title="Clients" actions={<><Button kind="quiet" small icon="user-plus" onPress={() => setAdding(true)}>Add client</Button><Button small icon="note-pencil" onPress={() => router.push('/proposal/new' as never)}>Write a proposal</Button></>}>
+    <Page title="Clients" actions={<>{!wide && <Button kind="quiet" small onPress={() => router.push('/showcase' as never)}>Showcase</Button>}<Button kind="quiet" small icon={wide ? 'user-plus' : undefined} onPress={() => setAdding(true)}>{wide ? 'Add client' : 'Add'}</Button><Button small icon="note-pencil" onPress={() => router.push('/proposal/new' as never)}>{wide ? 'Write a proposal' : 'Proposal'}</Button></>}>
       <Switcher label="Show" value={view} options={[['leads', `Leads ${leads.length || ''}`.trim()], ['all', 'Everyone']]} onChange={setView} />
       {view === 'leads' ? (
         !leads.length ? <Empty title="No open leads" text="When someone asks about work, add them here or paste their message into a proposal." action="Add a lead" onPress={() => setAdding(true)} /> :

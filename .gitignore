@@ -40,3 +40,7 @@ yarn-error.*
 /ios
 /android
 .preview/
+
+.env
+.wrangler/
+supabase/.temp/
